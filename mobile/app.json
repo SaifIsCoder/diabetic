@@ -8,7 +8,10 @@
     "scheme": "diabetic-retinopathy-app",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to securely authenticate and access your private retinal health records."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -35,7 +38,8 @@
         }
       ],
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-local-authentication"
     ],
     "experiments": {
       "typedRoutes": true

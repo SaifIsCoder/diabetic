@@ -15,6 +15,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { BiometricLockOverlay } from '@/components/BiometricLockOverlay';
 import { useRouter, useSegments } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -84,7 +85,7 @@ function RootNavigationGuard() {
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
   const activeColors = Colors[colorScheme ?? 'light'];
-  const { isLoading } = useAuth();
+  const { user, settings, isAppLocked, isLoading } = useAuth();
 
   const customLightTheme = {
     ...DefaultTheme,
@@ -129,18 +130,22 @@ function RootLayoutNav() {
     <ThemeProvider value={colorScheme === 'dark' ? customDarkTheme : customLightTheme}>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       <RootNavigationGuard />
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="modal"
-          options={{
-            presentation: 'modal',
-            title: 'Clinical Screening Guidelines',
-            headerTintColor: activeColors.primary,
-          }}
-        />
-      </Stack>
+      {user && settings.biometricsEnabled && isAppLocked ? (
+        <BiometricLockOverlay />
+      ) : (
+        <Stack>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="modal"
+            options={{
+              presentation: 'modal',
+              title: 'Clinical Screening Guidelines',
+              headerTintColor: activeColors.primary,
+            }}
+          />
+        </Stack>
+      )}
     </ThemeProvider>
   );
 }

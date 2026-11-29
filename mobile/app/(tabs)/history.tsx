@@ -324,10 +324,10 @@ export default function HistoryScreen() {
     >
       {/* Overview Card */}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-        <Text style={[styles.title, { color: theme.text }]}>Longitudinal Eye Tracking</Text>
+        {/* <Text style={[styles.title, { color: theme.text }]}>Longitudinal Eye Tracking</Text>
         <Text style={[styles.subtitle, { color: theme.textMuted }]}>
           Review progression across previous retinal examinations and export clinical reports.
-        </Text>
+        </Text> */}
 
         <TouchableOpacity
           style={[
@@ -526,10 +526,10 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   filterTab: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    minHeight: 48,
-    minWidth: 48,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    minHeight: 35,
+    minWidth: 35,
     borderRadius: 8,
     backgroundColor: '#E2E8F0',
     justifyContent: 'center',
@@ -605,9 +605,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
-    minHeight: 48,
+    paddingVertical: 6,
+    minHeight: 40,
     borderTopWidth: 1,
+    marginTop: 6,
   },
   viewDetailsText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',

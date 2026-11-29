@@ -2,7 +2,8 @@ import React, { createContext, useContext, useEffect, useState, ReactNode } from
 import { Session, User } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Platform } from 'react-native';
+import * as LocalAuthentication from 'expo-local-authentication';
+import { Platform, AppState, AppStateStatus } from 'react-native';
 import { supabase } from '@/lib/supabase';
 
 export interface UserProfile {
@@ -44,6 +45,15 @@ interface AuthContextType {
   profile: UserProfile | null;
   settings: UserSettings;
   isLoading: boolean;
+  isBiometricsAvailable: boolean;
+  biometricType: string;
+  isAppLocked: boolean;
+  hasSavedBiometrics: boolean;
+  savedBiometricEmail: string | null;
+  unlockWithBiometrics: () => Promise<boolean>;
+  authenticateBiometrics: (promptMessage?: string) => Promise<boolean>;
+  toggleBiometrics: (enable: boolean) => Promise<{ success: boolean; error?: string }>;
+  signInWithBiometrics: () => Promise<{ error: Error | null }>;
   signIn: (email: string, pass: string) => Promise<{ error: Error | null }>;
   signUp: (
     email: string,
@@ -62,7 +72,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const DEFAULT_SETTINGS: UserSettings = {
-  biometricsEnabled: true,
+  biometricsEnabled: false,
   offlineSyncEnabled: true,
 };
 
@@ -84,6 +94,43 @@ async function writeStorageItem(key: string, value: string): Promise<void> {
     return;
   }
   await SecureStore.setItemAsync(key, value);
+}
+
+export async function getBiometricCredentials(): Promise<{ email: string; password?: string } | null> {
+  try {
+    const raw = await readStorageItem('biometric_saved_credentials');
+    if (raw) {
+      return JSON.parse(raw);
+    }
+  } catch (err) {
+    console.warn('Failed to read biometric credentials:', err);
+  }
+  return null;
+}
+
+export async function saveBiometricCredentials(email: string, pass: string): Promise<void> {
+  try {
+    await writeStorageItem(
+      'biometric_saved_credentials',
+      JSON.stringify({ email: email.trim().toLowerCase(), password: pass })
+    );
+  } catch (err) {
+    console.warn('Failed to save biometric credentials:', err);
+  }
+}
+
+export async function clearBiometricCredentials(): Promise<void> {
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('biometric_saved_credentials');
+      }
+      return;
+    }
+    await SecureStore.deleteItemAsync('biometric_saved_credentials');
+  } catch (err) {
+    console.warn('Failed to clear biometric credentials:', err);
+  }
 }
 
 /**
@@ -172,6 +219,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  // Biometric authentication state
+  const [isBiometricsAvailable, setIsBiometricsAvailable] = useState<boolean>(false);
+  const [biometricType, setBiometricType] = useState<string>('Biometrics');
+  const [isAppLocked, setIsAppLocked] = useState<boolean>(false);
+  const [hasSavedBiometrics, setHasSavedBiometrics] = useState<boolean>(false);
+  const [savedBiometricEmail, setSavedBiometricEmail] = useState<string | null>(null);
+
+  // Detect biometric capabilities and saved credentials
+  useEffect(() => {
+    async function initBiometrics() {
+      if (Platform.OS === 'web') return;
+      try {
+        const hasHardware = await LocalAuthentication.hasHardwareAsync();
+        const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+        const available = hasHardware && isEnrolled;
+        setIsBiometricsAvailable(available);
+
+        const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+        if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
+          setBiometricType('Face ID');
+        } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
+          setBiometricType('Fingerprint');
+        } else if (types.includes(LocalAuthentication.AuthenticationType.IRIS)) {
+          setBiometricType('Iris Recognition');
+        } else {
+          setBiometricType('Biometrics');
+        }
+
+        const creds = await getBiometricCredentials();
+        if (creds && creds.email) {
+          setHasSavedBiometrics(true);
+          setSavedBiometricEmail(creds.email);
+        } else {
+          setHasSavedBiometrics(false);
+          setSavedBiometricEmail(null);
+        }
+      } catch (err) {
+        console.warn('Biometric initialization notice:', err);
+      }
+    }
+    initBiometrics();
+  }, []);
+
+  // Lock application when app moves to background/inactive and biometric lock is enabled
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: AppStateStatus) => {
+      if (nextAppState === 'background' && session && settings.biometricsEnabled && isBiometricsAvailable) {
+        setIsAppLocked(true);
+      }
+    };
+
+    const sub = AppState.addEventListener('change', handleAppStateChange);
+    return () => {
+      sub.remove();
+    };
+  }, [session, settings.biometricsEnabled, isBiometricsAvailable]);
+
   // Load user profile from Supabase profiles table
   const fetchProfile = async (userId: string) => {
     try {
@@ -207,7 +311,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const stored = await readStorageItem(`user_settings_${userId}`);
       if (stored) {
-        setSettings(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        setSettings(parsed);
+        if (parsed.biometricsEnabled && Platform.OS !== 'web') {
+          setIsAppLocked(true);
+        }
       } else {
         setSettings(DEFAULT_SETTINGS);
       }
@@ -218,15 +326,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // 1. Initial session check on application launch
-    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
-      setSession(initialSession);
-      setUser(initialSession?.user ?? null);
-      if (initialSession?.user) {
-        fetchProfile(initialSession.user.id);
-        loadUserSettings(initialSession.user.id);
+    async function initSession() {
+      try {
+        const {
+          data: { session: initialSession },
+        } = await supabase.auth.getSession();
+        setSession(initialSession);
+        setUser(initialSession?.user ?? null);
+        if (initialSession?.user) {
+          await Promise.all([
+            fetchProfile(initialSession.user.id),
+            loadUserSettings(initialSession.user.id),
+          ]);
+        }
+      } catch (err) {
+        console.warn('Error during session initialization:', err);
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
-    });
+    }
+    initSession();
 
     // 2. Listen to ongoing auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -254,11 +373,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, pass: string) => {
     try {
+      const cleanEmail = email.trim().toLowerCase();
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
+        email: cleanEmail,
         password: pass,
       });
+
+      if (!error) {
+        // Automatically save credentials for seamless biometric login
+        await saveBiometricCredentials(cleanEmail, pass);
+        setHasSavedBiometrics(true);
+        setSavedBiometricEmail(cleanEmail);
+      }
+
       return { error };
+    } catch (err: any) {
+      return { error: err };
+    }
+  };
+
+  const signInWithBiometrics = async (): Promise<{ error: Error | null }> => {
+    if (Platform.OS === 'web') {
+      return { error: new Error('Biometric authentication is not supported on web.') };
+    }
+
+    try {
+      const creds = await getBiometricCredentials();
+      if (!creds || !creds.email || !creds.password) {
+        return {
+          error: new Error(
+            `No saved credentials found. Please sign in with your email and password once to link ${biometricType}.`
+          ),
+        };
+      }
+
+      const verified = await authenticateBiometrics(`Sign in as ${creds.email} with ${biometricType}`);
+      if (!verified) {
+        return { error: new Error('Biometric verification was cancelled.') };
+      }
+
+      return await signIn(creds.email, creds.password);
     } catch (err: any) {
       return { error: err };
     }
@@ -344,6 +498,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(null);
       setProfile(null);
       setSettings(DEFAULT_SETTINGS);
+      setIsAppLocked(false);
+    }
+  };
+
+  const authenticateBiometrics = async (promptMessage?: string): Promise<boolean> => {
+    if (Platform.OS === 'web') return true;
+    try {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!hasHardware || !isEnrolled) return false;
+
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: promptMessage || `Authenticate with ${biometricType} to access medical records`,
+        fallbackLabel: 'Use Device Passcode',
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: false,
+      });
+
+      return result.success;
+    } catch (err) {
+      console.warn('Biometric authentication error:', err);
+      return false;
+    }
+  };
+
+  const unlockWithBiometrics = async (): Promise<boolean> => {
+    const success = await authenticateBiometrics();
+    if (success) {
+      setIsAppLocked(false);
+    }
+    return success;
+  };
+
+  const toggleBiometrics = async (enable: boolean): Promise<{ success: boolean; error?: string }> => {
+    if (Platform.OS === 'web') {
+      await updateSettings({ biometricsEnabled: enable });
+      return { success: true };
+    }
+
+    if (!enable) {
+      await updateSettings({ biometricsEnabled: false });
+      setIsAppLocked(false);
+      return { success: true };
+    }
+
+    try {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      if (!hasHardware) {
+        return { success: false, error: 'Biometric hardware is not available on this device.' };
+      }
+
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!isEnrolled) {
+        return {
+          success: false,
+          error: `No ${biometricType} records found. Please enroll Face ID or Fingerprint in device settings first.`,
+        };
+      }
+
+      const verified = await authenticateBiometrics(`Confirm ${biometricType} to enable screen lock`);
+      if (!verified) {
+        return { success: false, error: 'Verification was not completed.' };
+      }
+
+      await updateSettings({ biometricsEnabled: true });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to configure biometrics.' };
     }
   };
 
@@ -397,6 +619,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         settings,
         isLoading,
+        isBiometricsAvailable,
+        biometricType,
+        isAppLocked,
+        hasSavedBiometrics,
+        savedBiometricEmail,
+        unlockWithBiometrics,
+        authenticateBiometrics,
+        toggleBiometrics,
+        signInWithBiometrics,
         signIn,
         signUp,
         signOut,

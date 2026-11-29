@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   StyleSheet,
   View,
@@ -11,7 +11,7 @@ import {
   AccessibilityInfo,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera, Image as ImageIcon, CheckCircle, AlertTriangle, Info, RefreshCw } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, CheckCircle, AlertTriangle, Info, RefreshCw, ChevronDown } from 'lucide-react-native';
 
 import Colors, { SeverityColors, getSeverityColors } from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -32,6 +32,7 @@ export default function ScreeningScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
   const { user, session } = useAuth();
+  const scrollViewRef = useRef<any>(null);
 
   const [selectedEye, setSelectedEye] = useState<'OD' | 'OS'>('OD');
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -240,6 +241,11 @@ export default function ScreeningScreen() {
 
       setResult(newResult);
 
+      // Smoothly scroll down to result card once rendered
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 150);
+
       // A11Y-02: Screen reader announcement when automated screening assessment completes
       AccessibilityInfo.announceForAccessibility(`Screening assessment complete. ${data.label}`);
 
@@ -332,7 +338,11 @@ export default function ScreeningScreen() {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
+    <ScrollView
+      ref={scrollViewRef}
+      style={[styles.container, { backgroundColor: theme.background }]}
+      contentContainerStyle={{ paddingBottom: 48 }}
+    >
       {/* Header Banner */}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
         <Text style={[styles.title, { color: theme.text }]}>Automated Retinal Screening</Text>
@@ -463,11 +473,42 @@ export default function ScreeningScreen() {
             )}
           </TouchableOpacity>
         )}
+
+        {/* Assessment Ready In-Card Notification */}
+        {result && (
+          <TouchableOpacity
+            style={[
+              styles.resultNotificationPill,
+              {
+                backgroundColor: getSeverityStyle(result.grade).badgeBg,
+                borderColor: getSeverityStyle(result.grade).badgeBorder,
+              },
+            ]}
+            onPress={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="View screening assessment result"
+          >
+            <CheckCircle size={18} color={getSeverityStyle(result.grade).indicator} />
+            <View style={{ flex: 1, marginHorizontal: 8 }}>
+              <Text style={[styles.resultNotificationTitle, { color: getSeverityStyle(result.grade).text }]}>
+                Assessment Ready: {result.label}
+              </Text>
+              <Text style={[styles.resultNotificationSub, { color: theme.textMuted }]}>
+                Tap to view diagnostic details ↓
+              </Text>
+            </View>
+            <ChevronDown size={18} color={getSeverityStyle(result.grade).indicator} />
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Results Section (A11Y-02: accessibilityLiveRegion="assertive") */}
       {result && (
         <View
+          onLayout={(e) => {
+            scrollViewRef.current?.scrollTo({ y: e.nativeEvent.layout.y - 12, animated: true });
+          }}
           style={[styles.card, styles.resultCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
           accessibilityLiveRegion="assertive"
           accessibilityRole="summary"
@@ -728,6 +769,24 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 15,
     textAlign: 'center',
+  },
+  resultNotificationPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  resultNotificationTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
+  },
+  resultNotificationSub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11,
+    marginTop: 2,
   },
   resultCard: {
     borderColor: '#99F6E4',

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -15,18 +15,26 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Eye, EyeOff, Lock, Mail, ShieldAlert } from 'lucide-react-native';
+import { Eye, EyeOff, Lock, Mail, ShieldAlert, Fingerprint } from 'lucide-react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useAuth } from '@/context/AuthContext';
+import { supabase } from '@/lib/supabase';
 
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
-  const { signIn } = useAuth();
+  const {
+    signIn,
+    signInWithBiometrics,
+    isBiometricsAvailable,
+    biometricType,
+    hasSavedBiometrics,
+    savedBiometricEmail,
+  } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,6 +45,12 @@ export default function LoginScreen() {
   const emailInputRef = useRef<TextInputInstance>(null);
   const passwordInputRef = useRef<TextInputInstance>(null);
   const scrollViewRef = useRef<ScrollViewInstance>(null);
+
+  useEffect(() => {
+    if (savedBiometricEmail && !email) {
+      setEmail(savedBiometricEmail);
+    }
+  }, [savedBiometricEmail]);
 
   const validate = () => {
     if (!email.trim()) {
@@ -87,6 +101,24 @@ export default function LoginScreen() {
         setErrorMessage(msg);
       }
       scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    } else {
+      router.replace('/(tabs)');
+    }
+  };
+
+  const handleBiometricLogin = async () => {
+    Keyboard.dismiss();
+    setLoading(true);
+    setErrorMessage(null);
+
+    const { error } = await signInWithBiometrics();
+    setLoading(false);
+
+    if (error) {
+      const msg = error.message || 'Biometric authentication failed';
+      if (!msg.toLowerCase().includes('cancelled') && !msg.toLowerCase().includes('canceled')) {
+        setErrorMessage(msg);
+      }
     } else {
       router.replace('/(tabs)');
     }
@@ -207,6 +239,32 @@ export default function LoginScreen() {
               <Text style={styles.primaryBtnText}>Sign In</Text>
             )}
           </TouchableOpacity>
+
+          {/* Biometric Quick Login */}
+          {isBiometricsAvailable && (
+            <>
+              <View style={styles.orDividerRow}>
+                <View style={[styles.orDividerLine, { backgroundColor: theme.border }]} />
+                <Text style={[styles.orDividerText, { color: theme.textMuted }]}>OR</Text>
+                <View style={[styles.orDividerLine, { backgroundColor: theme.border }]} />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.biometricBtn, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                onPress={handleBiometricLogin}
+                disabled={loading}
+                accessibilityRole="button"
+                accessibilityLabel={`Sign in with ${biometricType}`}
+              >
+                <Fingerprint size={20} color={theme.primary} />
+                <Text style={[styles.biometricBtnText, { color: theme.text }]}>
+                  {savedBiometricEmail
+                    ? `Sign in as ${savedBiometricEmail} (${biometricType})`
+                    : `Sign in with ${biometricType}`}
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
 
         {/* Footer Navigation */}
@@ -329,6 +387,34 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 15,
+  },
+  orDividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 14,
+    gap: 12,
+  },
+  orDividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  orDividerText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
+  },
+  biometricBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    minHeight: 48,
+    borderRadius: 10,
+    borderWidth: 1.5,
+  },
+  biometricBtnText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 14,
   },
   footerRow: {
     flexDirection: 'row',

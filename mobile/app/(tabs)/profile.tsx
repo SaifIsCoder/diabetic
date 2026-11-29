@@ -41,7 +41,17 @@ import { useAuth, UserProfile } from '@/context/AuthContext';
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
-  const { user, profile, settings, updateSettings, updateProfile, signOut } = useAuth();
+  const {
+    user,
+    profile,
+    settings,
+    updateSettings,
+    updateProfile,
+    signOut,
+    isBiometricsAvailable,
+    biometricType,
+    toggleBiometrics,
+  } = useAuth();
 
   const isDoctor = profile?.role === 'clinician';
 
@@ -309,12 +319,24 @@ export default function ProfileScreen() {
             <Fingerprint size={20} color={theme.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.settingLabel, { color: theme.text }]}>Biometric Screen Lock</Text>
-            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Require FaceID or TouchID on app launch</Text>
+            <Text style={[styles.settingLabel, { color: theme.text }]}>
+              {biometricType} Screen Lock
+            </Text>
+            <Text style={[styles.settingSub, { color: theme.textMuted }]}>
+              {isBiometricsAvailable
+                ? `Require ${biometricType} on app launch and resume`
+                : 'Biometric hardware is not available on this device'}
+            </Text>
           </View>
           <Switch
-            value={settings.biometricsEnabled}
-            onValueChange={(val) => updateSettings({ biometricsEnabled: val })}
+            value={settings.biometricsEnabled && isBiometricsAvailable}
+            disabled={!isBiometricsAvailable}
+            onValueChange={async (val) => {
+              const res = await toggleBiometrics(val);
+              if (!res.success && res.error) {
+                Alert.alert('Biometric Security', res.error);
+              }
+            }}
             trackColor={{ false: '#CBD5E1', true: theme.primary }}
           />
         </View>
@@ -492,7 +514,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 16,
-    padding: 18,
+    padding: 10,
     marginBottom: 20,
     borderWidth: 1,
     elevation: 2,
