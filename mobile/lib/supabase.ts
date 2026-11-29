@@ -32,8 +32,13 @@ const ExpoSecureStoreAdapter = {
   },
 };
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://demo.supabase.co';
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'demo-anon-key';
+const DEFAULT_SUPABASE_URL = 'https://qtsctxxwqvjqdzvlrbet.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF0c2N0eHh3cXZqcWR6dmxyYmV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4NTEzNzksImV4cCI6MjEwODQyNzM3OX0.D-LMBMnnZxyOO_hQafUSnLNwCHvOPMqzpqKxWMnDxh8';
+const DEFAULT_INFERENCE_API_URL = 'https://diabetic-retinopathy-api-lndt.onrender.com';
+
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
@@ -46,4 +51,4 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 
 // Production or local Flask AI Inference URL
 export const INFERENCE_API_URL =
-  process.env.EXPO_PUBLIC_INFERENCE_API_URL || 'http://127.0.0.1:5000';
+  process.env.EXPO_PUBLIC_INFERENCE_API_URL || DEFAULT_INFERENCE_API_URL;

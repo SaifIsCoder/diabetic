@@ -12,10 +12,20 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://qtsctxxwqvjqdzvlrbet.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF0c2N0eHh3cXZqcWR6dmxyYmV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4NTEzNzksImV4cCI6MjEwODQyNzM3OX0.D-LMBMnnZxyOO_hQafUSnLNwCHvOPMqzpqKxWMnDxh8",
+        "EXPO_PUBLIC_INFERENCE_API_URL": "https://diabetic-retinopathy-api-lndt.onrender.com"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://qtsctxxwqvjqdzvlrbet.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF0c2N0eHh3cXZqcWR6dmxyYmV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4NTEzNzksImV4cCI6MjEwODQyNzM3OX0.D-LMBMnnZxyOO_hQafUSnLNwCHvOPMqzpqKxWMnDxh8",
+        "EXPO_PUBLIC_INFERENCE_API_URL": "https://diabetic-retinopathy-api-lndt.onrender.com"
+      }
     }
   },
   "submit": {
