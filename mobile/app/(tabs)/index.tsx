@@ -271,7 +271,7 @@ export default function ScreeningScreen() {
             }
           }
 
-          const { error: dbError } = await supabase.from('scans').insert({
+          const scanRecord: Record<string, any> = {
             patient_id: user.id,
             eye: selectedEye,
             storage_path: storageFilename,
@@ -280,7 +280,17 @@ export default function ScreeningScreen() {
             probabilities: data.probabilities,
             confidence: data.confidence,
             model_version: data.model_version || 'densenet121_ordinal_v1',
-          });
+          };
+
+          let { error: dbError } = await supabase.from('scans').insert(scanRecord);
+
+          // Graceful fallback if database schema lacks confidence column
+          if (dbError && dbError.message && dbError.message.includes('confidence')) {
+            const fallbackRecord = { ...scanRecord };
+            delete fallbackRecord.confidence;
+            const res = await supabase.from('scans').insert(fallbackRecord);
+            dbError = res.error;
+          }
 
           if (dbError) {
             console.warn('Scan database save notice:', dbError.message);
@@ -325,7 +335,7 @@ export default function ScreeningScreen() {
     <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header Banner */}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-        <Text style={[styles.title, { color: theme.text }]}>Automated Retinal Screening (Investigational Aid)</Text>
+        <Text style={[styles.title, { color: theme.text }]}>Automated Retinal Screening</Text>
         <Text style={[styles.subtitle, { color: theme.textMuted }]}>
           Upload or capture a retinal fundus photograph to receive an automated AI screening assessment.
         </Text>
@@ -515,7 +525,7 @@ export default function ScreeningScreen() {
           </View>
 
           {/* Advice Box */}
-          <View
+          {/* <View
             style={[
               styles.adviceBox,
               {
@@ -526,10 +536,10 @@ export default function ScreeningScreen() {
           >
             <Text style={[styles.adviceHeader, { color: theme.text }]}>Clinical Recommendation:</Text>
             <Text style={[styles.adviceBody, { color: theme.textMuted }]}>{getClinicalAdvice(result.grade)}</Text>
-          </View>
+          </View> */}
 
           {/* Probability Breakdown */}
-          <View style={styles.probContainer}>
+          {/* <View style={styles.probContainer}>
             <Text style={[styles.probTitle, { color: theme.text }]}>Cumulative Threshold Scores:</Text>
             {result.probabilities.map((prob, idx) => (
               <View key={idx} style={styles.probRow}>
@@ -548,7 +558,7 @@ export default function ScreeningScreen() {
                 <Text style={[styles.probVal, { color: theme.text }]}>{(prob * 100).toFixed(1)}%</Text>
               </View>
             ))}
-          </View>
+          </View> */}
         </View>
       )}
 
@@ -580,7 +590,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     padding: 20,
-    marginBottom: 16,
+    marginBottom: 26,
     borderWidth: 1,
     shadowColor: '#0F1E36',
     shadowOffset: { width: 0, height: 2 },
@@ -618,15 +628,15 @@ const styles = StyleSheet.create({
   },
   toggleBtn: {
     paddingVertical: 6,
-    paddingHorizontal: 8,
-    minHeight: 40,
+    paddingHorizontal: 6,
+    minHeight: 30,
     borderRadius: 5,
     justifyContent: 'center',
     alignItems: 'center',
   },
   toggleText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13,
+    fontSize: 12,
     color: '#334155',
   },
   toggleTextActive: {
