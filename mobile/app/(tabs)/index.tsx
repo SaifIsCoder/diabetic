@@ -449,7 +449,7 @@ export default function ScreeningScreen() {
             {loading ? (
               <ActivityIndicator color="#FFFFFF" size="small" />
             ) : (
-              <Text style={styles.primarySubmitText}>Run Automated DR Screening Assessment (Investigational Aid)</Text>
+              <Text style={styles.primarySubmitText}>Run Automated DR Screening</Text>
             )}
           </TouchableOpacity>
         )}
@@ -553,7 +553,7 @@ export default function ScreeningScreen() {
       )}
 
       {/* Persistent Medical Disclaimer */}
-      <View
+      {/* <View
         style={[
           styles.disclaimerBox,
           {
@@ -567,7 +567,7 @@ export default function ScreeningScreen() {
           <Text style={{ fontWeight: '700' }}>Clinical AI Notice: </Text>
           This application provides automated screening assistance and is not a substitute for clinical examination or diagnosis by an eye-care professional.
         </Text>
-      </View>
+      </View> */}
     </ScrollView>
   );
 }
@@ -617,10 +617,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   toggleBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    minHeight: 48,
-    borderRadius: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    minHeight: 40,
+    borderRadius: 5,
     justifyContent: 'center',
     alignItems: 'center',
   },

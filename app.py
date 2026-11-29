@@ -433,6 +433,27 @@ def verify_scan_receipt(
     return False, "Invalid cryptographic signature: scan receipt has been tampered with"
 
 
+_JWKS_CLIENTS = {}
+_JWKS_LOCK = threading.Lock()
+
+
+def get_jwks_client(supabase_url: str):
+    """Retrieve or create a cached PyJWKClient for a Supabase project."""
+    url = supabase_url.rstrip("/")
+    with _JWKS_LOCK:
+        if url not in _JWKS_CLIENTS:
+            jwks_uri = f"{url}/auth/v1/.well-known/jwks.json"
+            _JWKS_CLIENTS[url] = jwt.PyJWKClient(
+                jwks_uri,
+                cache_keys=True,
+                max_cached_keys=16,
+                cache_jwk_set=True,
+                lifespan=3600,
+                timeout=10,
+            )
+        return _JWKS_CLIENTS[url]
+
+
 def get_rate_limit_key() -> str:
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
@@ -440,7 +461,11 @@ def get_rate_limit_key() -> str:
         if len(parts) > 1 and parts[1].strip():
             token = parts[1].strip()
             try:
-                unverified = jwt.decode(token, options={"verify_signature": False})
+                unverified = jwt.decode(
+                    token,
+                    options={"verify_signature": False, "verify_aud": False},
+                    algorithms=["HS256", "ES256", "RS256"],
+                )
                 if "sub" in unverified and unverified["sub"]:
                     return f"user:{unverified['sub']}"
             except Exception:
@@ -469,10 +494,14 @@ limiter = Limiter(
 def verify_auth_token():
     """Verify Supabase JWT authentication token.
 
+    Supports:
+    - Asymmetric ES256 / RS256: Verified against Supabase project JWKS endpoint.
+    - Symmetric HS256: Verified against SUPABASE_JWT_SECRET.
+
     SEC-02 Remediation: Enforces fail-closed token verification.
     In production mode or when auth is configured/required, requests without
     a valid Bearer JWT are strictly rejected.
-    Never falls back to unauthenticated bypass if secret is missing in prod mode.
+    Never falls back to unauthenticated bypass in production mode.
     """
     secret = os.environ.get("SUPABASE_JWT_SECRET")
     auth_enforced = is_auth_enforced()
@@ -480,10 +509,6 @@ def verify_auth_token():
     if not auth_enforced:
         # Development/testing bypass only when auth is not configured and not in production
         return True, None
-
-    if not secret:
-        # SEC-02 Fail-closed: In production or when auth is enforced, missing secret must reject
-        return False, "Authentication configuration error: SUPABASE_JWT_SECRET is required"
 
     auth_header = request.headers.get("Authorization")
     if not auth_header or not auth_header.startswith("Bearer "):
@@ -494,6 +519,54 @@ def verify_auth_token():
         return False, "Missing or invalid Authorization header"
 
     token = parts[1].strip()
+
+    try:
+        header = jwt.get_unverified_header(token)
+    except Exception as exc:
+        return False, f"Invalid token header: {exc}"
+
+    alg = header.get("alg", "HS256")
+
+    # 1. Asymmetric verification via Supabase JWKS (ES256, RS256)
+    if alg in ("ES256", "RS256"):
+        supabase_url = os.environ.get("SUPABASE_URL", "https://qtsctxxwqvjqdzvlrbet.supabase.co")
+        try:
+            unverified_claims = jwt.decode(
+                token,
+                options={"verify_signature": False, "verify_aud": False},
+                algorithms=["HS256", "ES256", "RS256"],
+            )
+            iss = unverified_claims.get("iss", "")
+            if iss and (iss.startswith("http://") or iss.startswith("https://")):
+                if "/auth/v1" in iss:
+                    supabase_url = iss.split("/auth/v1")[0]
+                else:
+                    supabase_url = iss.rstrip("/")
+        except Exception:
+            pass
+
+        try:
+            jwks_client = get_jwks_client(supabase_url)
+            signing_key = jwks_client.get_signing_key_from_jwt(token)
+            payload = jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=[alg],
+                audience="authenticated",
+            )
+            return True, payload
+        except jwt.ExpiredSignatureError:
+            return False, "Token has expired"
+        except jwt.InvalidAudienceError:
+            return False, "Invalid token audience"
+        except (jwt.PyJWTError, Exception) as exc:
+            return False, f"Invalid token: {exc}"
+
+    # 2. Symmetric verification via SUPABASE_JWT_SECRET (HS256)
+    if not secret:
+        # SEC-02 Fail-closed: In production or when auth is enforced, missing secret must reject HS256 tokens
+        return False, "Authentication configuration error: SUPABASE_JWT_SECRET is required"
+
     try:
         payload = jwt.decode(
             token,

@@ -62,6 +62,10 @@ services:
       - key: RATE_LIMIT_VERIFY
         value: 30 per minute
 
+      # Supabase Project Base URL (for ES256 asymmetric JWKS public key verification)
+      - key: SUPABASE_URL
+        value: "https://qtsctxxwqvjqdzvlrbet.supabase.co"
+
       # Cross-Origin Resource Sharing (CORS)
       # Update with your production mobile/web client origins (comma-separated)
       - key: ALLOWED_ORIGINS

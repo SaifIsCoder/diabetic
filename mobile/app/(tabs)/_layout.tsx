@@ -57,14 +57,14 @@ export default function TabLayout() {
           tabBarIcon: ({ color, size }) => <Clock size={size || 22} color={color} />,
         }}
       />
-      <Tabs.Screen
+      {/* <Tabs.Screen
         name="clinicians"
         options={{
           title: isDoctor ? 'Patient Consultations' : 'Clinician Access',
           tabBarLabel: isDoctor ? 'Consultations' : 'Clinicians',
           tabBarIcon: ({ color, size }) => <UserCheck size={size || 22} color={color} />,
         }}
-      />
+      /> */}
       <Tabs.Screen
         name="profile"
         options={{
