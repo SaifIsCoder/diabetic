@@ -35,7 +35,8 @@ import {
 import { router } from 'expo-router';
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { supabase, INFERENCE_API_URL } from '@/lib/supabase';
+import { INFERENCE_API_URL } from '@/lib/inference';
+import { supabase } from '@/lib/supabase';
 import { useAuth, UserProfile } from '@/context/AuthContext';
 
 export default function ProfileScreen() {

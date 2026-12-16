@@ -15,7 +15,8 @@ import { Camera, Image as ImageIcon, CheckCircle, AlertTriangle, Info, RefreshCw
 
 import Colors, { SeverityColors, getSeverityColors } from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { INFERENCE_API_URL, supabase } from '@/lib/supabase';
+import { INFERENCE_API_URL } from '@/lib/inference';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 
 interface PredictionResult {

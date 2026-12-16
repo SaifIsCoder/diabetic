@@ -15,13 +15,23 @@ Deep learning inference service serving a DenseNet-121 retinal classification mo
 - **Framework**: Flask + TensorFlow 2.16
 - **Architecture**: DenseNet-121 (Ordinal DR Classification)
 - **Validation Gate**: Google Gemini API (`google-genai` SDK)
-- **Model File**: `retfound_model.keras`
+- **Keras model**: [models/retfound_model.keras](models/retfound_model.keras) (default)
+- **TensorFlow Lite model**: [models/retfound_model.tflite](models/retfound_model.tflite) (enable with `USE_TFLITE=1`)
 - **Output Classes**:
   - `0`: No diabetic retinopathy
   - `1`: Mild non-proliferative diabetic retinopathy
   - `2`: Moderate non-proliferative diabetic retinopathy
   - `3`: Severe non-proliferative diabetic retinopathy
   - `4`: Proliferative diabetic retinopathy
+
+## Choose the mobile inference server
+
+Set `EXPO_PUBLIC_API_MODE` in `mobile/.env`, then reload the app. The Settings screen shows the active inference endpoint.
+
+- `local` uses Flask on port 5000 on the computer running Expo. Run `python app.py` in the activated project environment, then run `npx expo start --lan` from `mobile/` in a second terminal. Keep the phone and computer on the same trusted Wi-Fi. After changing networks, restart Expo and scan the new QR code.
+- `render` uses the hosted API. Release builds always use the hosted API.
+
+This switch only affects inference and receipt verification. Supabase and Gemini keep their existing settings.
 
 ## Pre-Screening Image Validation Gate
 
