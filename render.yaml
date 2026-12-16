@@ -25,9 +25,9 @@ services:
 
       # Model Artifact Configurations
       - key: RETINA_MODEL_PATH
-        value: /app/retfound_model.keras
+        value: /app/models/retfound_model.keras
       - key: RETINA_TFLITE_PATH
-        value: /app/retfound_model.tflite
+        value: /app/models/retfound_model.tflite
       - key: USE_TFLITE
         value: "0" # Set to "1" to enable high-throughput quantized TFLite engine (sub-50ms, 67% memory reduction)
 

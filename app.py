@@ -72,12 +72,9 @@ except ImportError:
                     if k and k not in os.environ:
                         os.environ[k] = v
 
-MODEL_PATH = Path(
-    os.environ.get("RETINA_MODEL_PATH", PROJECT_DIR / "retfound_model.keras")
-)
-TFLITE_MODEL_PATH = Path(
-    os.environ.get("RETINA_TFLITE_PATH", PROJECT_DIR / "retfound_model.tflite")
-)
+# Resolve relative overrides from the project root, even when launched elsewhere.
+MODEL_PATH = PROJECT_DIR / os.environ.get("RETINA_MODEL_PATH", "models/retfound_model.keras")
+TFLITE_MODEL_PATH = PROJECT_DIR / os.environ.get("RETINA_TFLITE_PATH", "models/retfound_model.tflite")
 IMAGE_SIZE = (224, 224)
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MODEL_VERSION = "densenet121_ordinal_v1"

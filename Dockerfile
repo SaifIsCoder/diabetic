@@ -5,8 +5,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=5000 \
-    RETINA_MODEL_PATH=/app/retfound_model.keras \
-    RETINA_TFLITE_PATH=/app/retfound_model.tflite
+    RETINA_MODEL_PATH=/app/models/retfound_model.keras \
+    RETINA_TFLITE_PATH=/app/models/retfound_model.tflite
 
 WORKDIR /app
 
@@ -23,8 +23,10 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy model and application source
-COPY retfound_model.keras .
-COPY retfound_model.tflite .
+COPY models/retfound_model.keras models/retfound_model.tflite ./models/
+# Support existing Render services that still override the original paths.
+RUN ln -s models/retfound_model.keras /app/retfound_model.keras \
+    && ln -s models/retfound_model.tflite /app/retfound_model.tflite
 COPY gemini_validator.py .
 COPY app.py .
 COPY gunicorn.conf.py .

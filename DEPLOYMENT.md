@@ -8,7 +8,7 @@
 
 ## 1. Overview & Architecture
 
-The production backend runs as an isolated, containerized microservice serving the pre-trained DenseNet-121 model (`retfound_model.keras`), integrated with Supabase for PostgreSQL data, authentication, and private encrypted image storage.
+The production backend runs as an isolated, containerized microservice serving the pre-trained DenseNet-121 model (`models/retfound_model.keras`), integrated with Supabase for PostgreSQL data, authentication, and private encrypted image storage.
 
 ```
 [ Mobile / Web Clients ]
@@ -109,8 +109,8 @@ The repository includes a production-ready Render Blueprint specification: [`ren
 5. Configure Production Environment Variables:
    - `FLASK_ENV=production`
    - `PORT=10000` (Render binds automatically to injected `$PORT`)
-   - `RETINA_MODEL_PATH=/app/retfound_model.keras`
-   - `RETINA_TFLITE_PATH=/app/retfound_model.tflite`
+   - `RETINA_MODEL_PATH=/app/models/retfound_model.keras`
+   - `RETINA_TFLITE_PATH=/app/models/retfound_model.tflite`
    - `USE_TFLITE=0` (or `1` for quantized TFLite inference)
    - `SUPABASE_JWT_SECRET=<YOUR_SUPABASE_JWT_SECRET>`
    - `GEMINI_API_KEY=<YOUR_GEMINI_API_KEY>`
