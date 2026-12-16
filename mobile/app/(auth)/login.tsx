@@ -144,9 +144,9 @@ export default function LoginScreen() {
       >
         {/* Header Branding */}
         <View style={styles.headerBox}>
-          <View style={[styles.logoBadge, { backgroundColor: '#E0F2FE' }]}>
+          {/* <View style={[styles.logoBadge, { backgroundColor: '#E0F2FE' }]}>
             <Text style={[styles.badgeText, { color: theme.primary }]}>CLINICAL AI PORTAL</Text>
-          </View>
+          </View> */}
           <Text style={[styles.title, { color: theme.text }]}>Welcome Back</Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
             Sign in to access your secure retinal scans, longitudinal history, and clinician records.
