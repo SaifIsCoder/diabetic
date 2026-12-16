@@ -23,17 +23,6 @@ export interface UserProfile {
   verification_status?: 'pending' | 'approved' | 'rejected';
 }
 
-export interface DoctorRegistrationData {
-  medical_degree?: string;
-  medical_license_no?: string;
-  specialty?: string;
-  jurisdiction?: string;
-  institution_name?: string;
-  clinic_address_city?: string;
-  phone_number?: string;
-  years_of_experience?: number;
-}
-
 export interface UserSettings {
   biometricsEnabled: boolean;
   offlineSyncEnabled: boolean;
@@ -58,9 +47,7 @@ interface AuthContextType {
   signUp: (
     email: string,
     pass: string,
-    fullName: string,
-    role?: 'patient' | 'clinician',
-    doctorDetails?: DoctorRegistrationData
+    fullName: string
   ) => Promise<{ error: Error | null; data?: any }>;
   signOut: () => Promise<void>;
   clearCache: () => Promise<void>;
@@ -418,68 +405,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUp = async (
-    email: string,
-    pass: string,
-    fullName: string,
-    role: 'patient' | 'clinician' = 'patient',
-    doctorDetails?: DoctorRegistrationData
-  ) => {
+  const signUp = async (email: string, pass: string, fullName: string) => {
     try {
-      const cleanEmail = email.trim().toLowerCase();
-      const trimmedName = fullName.trim();
-      const userRole = role || 'patient';
-
-      const metadata: Record<string, any> = {
-        full_name: trimmedName,
-        role: userRole,
-      };
-
-      if (userRole === 'clinician' && doctorDetails) {
-        if (doctorDetails.medical_degree) metadata.medical_degree = doctorDetails.medical_degree.trim();
-        if (doctorDetails.medical_license_no) metadata.medical_license_no = doctorDetails.medical_license_no.trim();
-        if (doctorDetails.specialty) metadata.specialty = doctorDetails.specialty.trim();
-        if (doctorDetails.jurisdiction) metadata.jurisdiction = doctorDetails.jurisdiction.trim();
-        if (doctorDetails.institution_name) metadata.institution_name = doctorDetails.institution_name.trim();
-        if (doctorDetails.clinic_address_city) metadata.clinic_address_city = doctorDetails.clinic_address_city.trim();
-        if (doctorDetails.phone_number) metadata.phone_number = doctorDetails.phone_number.trim();
-        if (doctorDetails.years_of_experience !== undefined) metadata.years_of_experience = doctorDetails.years_of_experience;
-      }
-
+      // The Supabase signup trigger creates the profile from this metadata.
       const { data, error } = await supabase.auth.signUp({
-        email: cleanEmail,
+        email: email.trim().toLowerCase(),
         password: pass,
         options: {
-          data: metadata,
+          data: { full_name: fullName.trim(), role: 'patient' },
         },
       });
-
-      if (!error && data?.user) {
-        const profilePayload: Record<string, any> = {
-          id: data.user.id,
-          full_name: trimmedName,
-          role: userRole,
-          is_verified: false,
-          verification_status: 'pending',
-        };
-
-        if (userRole === 'clinician' && doctorDetails) {
-          if (doctorDetails.medical_degree) profilePayload.medical_degree = doctorDetails.medical_degree.trim();
-          if (doctorDetails.medical_license_no) profilePayload.medical_license_no = doctorDetails.medical_license_no.trim();
-          if (doctorDetails.specialty) profilePayload.specialty = doctorDetails.specialty.trim();
-          if (doctorDetails.jurisdiction) profilePayload.jurisdiction = doctorDetails.jurisdiction.trim();
-          if (doctorDetails.institution_name) profilePayload.institution_name = doctorDetails.institution_name.trim();
-          if (doctorDetails.clinic_address_city) profilePayload.clinic_address_city = doctorDetails.clinic_address_city.trim();
-          if (doctorDetails.phone_number) profilePayload.phone_number = doctorDetails.phone_number.trim();
-          if (doctorDetails.years_of_experience !== undefined) profilePayload.years_of_experience = doctorDetails.years_of_experience;
-        }
-
-        try {
-          await supabase.from('profiles').upsert(profilePayload);
-        } catch {
-          // Trigger may have already created it
-        }
-      }
 
       return { error, data };
     } catch (err: any) {
